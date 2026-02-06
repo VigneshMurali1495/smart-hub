@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartHome Hub | Elite Pro</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --bg: #0a0a0c;
+            --card: rgba(22, 22, 26, 0.85);
+            --accent: #f59e0b;
+            --rupee: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --text: #ececed;
+        }
+
+        body.theme-cyber {
+            --bg: #050505;
+            --card: rgba(20, 20, 20, 0.8);
+            --accent: #ccff00;
+            --text: #ffffff;
+        }
+
+        body.theme-amethyst {
+            --bg: #0f0a1e;
+            --card: rgba(30, 20, 50, 0.8);
+            --accent: #a855f7;
+            --text: #f8fafc;
+        }
+
+        body, html { 
+            margin: 0; padding: 0; 
+            font-family: 'Inter', sans-serif; 
+            background: var(--bg); 
+            color: var(--text); 
+            overflow-x: hidden;
+            height: 100%;
+            transition: background 0.5s ease;
+        }
+
+        #mouse-glow {
+            position: fixed;
+            top: 0; left: 0;
+            width: 600px; height: 600px;
+            background: radial-gradient(circle, var(--accent) 0%, transparent 70%);
+            opacity: 0.15;
+            border-radius: 50%;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            z-index: 0;
+            transition: width 0.5s ease, height 0.5s ease;
+        }
+
+        @keyframes pulse-glow {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 var(--accent); }
+            70% { transform: scale(1.02); box-shadow: 0 0 0 15px transparent; }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; }
+        }
+
+        .particle {
+            position: fixed;
+            pointer-events: none;
+            border-radius: 50%;
+            z-index: 9999;
+        }
+
+        #login-view {
+            height: 100vh; width: 100%; display: flex; justify-content: center; align-items: center;
+            background: radial-gradient(circle at center, var(--card) 0%, var(--bg) 100%);
+            position: relative; overflow: hidden;
+        }
+
+        .floating-icons { position: absolute; width: 100%; height: 100%; top: 0; left: 0; z-index: 1; pointer-events: none; }
+        .float-icon { position: absolute; font-size: 2.5rem; opacity: 0.1; animation: floatAnim 12s infinite linear; }
+
+        @keyframes floatAnim {
+            0% { transform: translateY(110vh) rotate(0deg); }
+            100% { transform: translateY(-10vh) rotate(360deg); }
+        }
+
+        .login-card {
+            z-index: 10; background: var(--card); backdrop-filter: blur(20px);
+            padding: 40px; border-radius: 35px; border: 1px solid rgba(255,255,255,0.1);
+            width: 350px; text-align: center; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
+            transition: transform 0.3s ease;
+        }
+        .login-card:hover { transform: translateY(-5px); border-color: var(--accent); }
+
+        .input-group { margin-bottom: 20px; position: relative; }
+        input {
+            width: 100%; padding: 14px; background: rgba(0,0,0,0.3); border: 1px solid #334155;
+            border-radius: 12px; color: white; outline: none; transition: 0.3s ease;
+            box-sizing: border-box;
+        }
+        input:focus { border-color: var(--accent); box-shadow: 0 0 15px rgba(245, 158, 11, 0.2); background: rgba(245, 158, 11, 0.05); }
+
+        .eye-btn { position: absolute; right: 15px; top: 14px; cursor: pointer; width: 20px; opacity: 0.5; filter: invert(1); }
+
+        #hub-view { display: none; padding: 20px; flex-direction: column; align-items: center; min-height: 100vh; position: relative; z-index: 2; }
+
+        .gauge-section { width: 100%; max-width: 800px; margin: 20px 0 40px; text-align: center; }
+        .gauge-bar { height: 14px; background: #1e293b; border-radius: 10px; overflow: hidden; margin: 10px 0; border: 1px solid rgba(255,255,255,0.05); }
+        #gauge-fill { height: 100%; width: 0%; background: var(--rupee); transition: 0.6s cubic-bezier(0.17, 0.67, 0.83, 0.67); }
+
+        .home-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px; width: 100%; max-width: 1100px; padding-bottom: 140px;
+        }
+
+        .app-card {
+            background: var(--card); padding: 25px; border-radius: 25px; border: 1px solid rgba(255,255,255,0.05);
+            cursor: pointer; transition: all 0.3s ease; text-align: center;
+            position: relative; overflow: hidden; backdrop-filter: blur(10px);
+        }
+        .app-card:hover { transform: translateY(-5px); background: rgba(30, 41, 59, 0.8); border-color: rgba(255,255,255,0.2); }
+
+        .app-card.active { 
+            border-color: var(--accent); 
+            background: linear-gradient(145deg, rgba(245, 158, 11, 0.1), var(--card)); 
+            animation: pulse-glow 0.6s ease-out;
+            box-shadow: 0 0 25px rgba(245, 158, 11, 0.2); 
+        }
+
+        .dashboard {
+            position: fixed; bottom: 25px; background: rgba(255, 255, 255, 0.95); color: #0f172a;
+            padding: 15px 35px; border-radius: 30px; display: flex; gap: 20px;
+            align-items: center; box-shadow: 0 20px 50px rgba(0,0,0,0.5); z-index: 100;
+            backdrop-filter: blur(15px); transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            flex-wrap: wrap; justify-content: center;
+        }
+        .dashboard:hover { transform: translateY(-5px) scale(1.02); }
+
+        .stat b { display: block; font-size: 1.3rem; font-family: 'JetBrains Mono', monospace; transition: color 0.3s; }
+        .stat:hover b { color: var(--accent); }
+        .stat small { font-size: 0.65rem; color: #64748b; font-weight: 800; text-transform: uppercase; }
+
+        .btn { 
+            position: relative; overflow: hidden;
+            padding: 12px 22px; border-radius: 15px; border: none; font-weight: bold; 
+            cursor: pointer; font-size: 0.85rem; transition: 0.3s; 
+        }
+        .btn:active { transform: scale(0.95); }
+        .btn-blue { background: var(--accent); color: #000; }
+        .btn-img { background: #8b5cf6; color: white; }
+        .btn-reset { background: #f43f5e; color: white; }
+        .btn-theme { 
+            background: #64748b; color: white; 
+            font-size: 1.2rem; padding: 12px 16px;
+        }
+
+        .ripple {
+            position: absolute; background: rgba(255, 255, 255, 0.4);
+            border-radius: 50%; transform: scale(0); animation: ripple-effect 0.6s linear;
+            pointer-events: none;
+        }
+        @keyframes ripple-effect { to { transform: scale(4); opacity: 0; } }
+
+        #trip-overlay {
+            display: none; 
+            position: fixed; 
+            inset: 0; 
+            background: radial-gradient(circle, rgba(136, 19, 19, 0.95) 0%, rgba(2, 6, 23, 1) 100%);
+            z-index: 1000; 
+            flex-direction: column; 
+            justify-content: center; 
+            align-items: center;
+            color: #ffffff; 
+            text-align: center;
+            backdrop-filter: blur(15px);
+            overflow: hidden;
+        }
+
+        #trip-overlay::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 2;
+            background-size: 100% 4px, 3px 100%;
+            pointer-events: none;
+        }
+
+        .trip-pulse {
+            position: absolute; inset: 0;
+            box-shadow: inset 0 0 150px rgba(244, 63, 94, 0.8);
+            animation: danger-glow 1.5s infinite alternate;
+            pointer-events: none;
+        }
+
+        @keyframes danger-glow { from { opacity: 0.4; } to { opacity: 1; } }
+
+        .glitch-text {
+            font-size: clamp(3rem, 8vw, 6rem);
+            font-weight: 900;
+            text-transform: uppercase;
+            position: relative;
+            color: #fff;
+            text-shadow: 0.05em 0 0 #f43f5e, -0.05em -0.025em 0 #0ea5e9, -0.025em 0.05em 0 #ff00ff;
+            animation: glitch 725ms infinite;
+            margin: 0;
+        }
+
+        @keyframes glitch {
+            0% { text-shadow: 0.05em 0 0 #f43f5e, -0.05em -0.025em 0 #0ea5e9; }
+            15% { text-shadow: -0.05em -0.025em 0 #f43f5e, 0.025em 0.025em 0 #0ea5e9; }
+            50% { text-shadow: 0.025em 0.05em 0 #f43f5e, 0.05em 0 0 #0ea5e9; }
+            100% { text-shadow: -0.025em 0 0 #f43f5e, -0.025em -0.025em 0 #0ea5e9; }
+        }
+
+        .warning-icon { font-size: 4rem; margin-bottom: 20px; animation: bounce 0.5s infinite alternate; }
+        @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-10px); } }
+
+    </style>
+</head>
+<body class="theme-default">
+
+    <div id="mouse-glow"></div>
+
+    <div id="login-view">
+        <div class="floating-icons" id="bg-icons"></div>
+        <div class="login-card">
+            <h1 style="letter-spacing: -1px;">ELITE<span style="color:var(--accent)">HUB</span></h1>
+            <div class="input-group">
+                <input type="text" id="user" placeholder="Username" spellcheck="false">
+            </div>
+            <div class="input-group">
+                <input type="password" id="pass" placeholder="Password">
+                <img src="https://cdn-icons-png.flaticon.com/512/159/159604.png" class="eye-btn" onclick="togglePass()">
+            </div>
+            <button class="btn btn-blue" style="width:100%" onclick="login()">LOGIN SYSTEM</button>
+            <p id="err" style="color:var(--danger); display:none; margin-top:15px; font-weight:bold; font-size: 0.8rem;">ACCESS DENIED</p>
+        </div>
+    </div>
+
+    <div id="hub-view">
+        <div id="trip-overlay">
+            <div class="trip-pulse"></div>
+            <div class="warning-icon">⚠️</div>
+            <h1 class="glitch-text">SYSTEM TRIPPED</h1>
+            <div style="z-index: 10; position: relative;">
+                <p style="letter-spacing: 5px; font-weight: 900; color: #f43f5e; margin-bottom: 5px;">CRITICAL OVERLOAD DETECTED</p>
+                <p style="opacity: 0.8; margin-bottom: 30px; font-family: monospace;">LOAD EXCEEDED SAFETY LIMIT: 35.0A</p>
+                <button class="btn" style="background: #fff; color: #000; padding: 18px 50px; border-radius: 50px; font-size: 1rem; box-shadow: 0 0 30px rgba(255,255,255,0.4);" onclick="reset()">RE-ENGAGE MASTER BREAKER</button>
+            </div>
+        </div>
+
+        <div class="gauge-section">
+            <h3 style="margin:0; letter-spacing: 4px; font-weight: 300;">LIVE CIRCUIT MONITOR</h3>
+            <div class="gauge-bar"><div id="gauge-fill"></div></div>
+            <div style="display:flex; justify-content:space-between; font-size:0.7rem; opacity:0.5; font-weight: bold;">
+                <span>0A</span><span>OPTIMAL RANGE</span><span style="color:var(--danger)">35A MAX</span>
+            </div>
+        </div>
+
+        <div class="home-grid" id="grid"></div>
+
+        <div class="dashboard">
+            <div class="stat"><small>Current Load</small><b id="total-a">0.00 A</b></div>
+            <div class="stat"><small>Bill (INR)</small><b id="total-p" style="color:var(--rupee)">₹0.00</b></div>
+            <div class="stat"><small>Session Time</small><b id="total-t">00:00:00</b></div>
+            <button class="btn btn-theme" onclick="cycleTheme()" title="Change Theme">✨</button>
+            <button class="btn btn-blue" onclick="exportData('pdf')">PDF</button>
+            <button class="btn btn-img" onclick="exportData('img')">SNAP</button>
+            <button class="btn btn-reset" onclick="masterReset()">RESET</button>
+            <button class="btn" style="background:#f1f5f9; color:var(--danger)" onclick="location.reload()">LOGOUT</button>
+        </div>
+    </div>
+
+    <script>
+        const themes = ['theme-default', 'theme-cyber', 'theme-amethyst'];
+        let currentThemeIndex = 0;
+        let audioCtx = null;
+        let alarmInterval = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playAlarm() {
+            initAudio();
+            if (alarmInterval) return;
+            
+            alarmInterval = setInterval(() => {
+                if (!audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                
+                osc.type = 'sawtooth';
+                const freq = (Math.floor(Date.now() / 500) % 2 === 0) ? 950 : 650;
+                
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.4);
+            }, 500);
+        }
+
+        function stopAlarm() {
+            if (alarmInterval) {
+                clearInterval(alarmInterval);
+                alarmInterval = null;
+            }
+        }
+
+        function login() {
+            initAudio(); 
+            if(document.getElementById('user').value === 'admin' && document.getElementById('pass').value === '1234') {
+                document.getElementById('login-view').style.display = 'none';
+                document.getElementById('hub-view').style.display = 'flex';
+                init();
+            } else { 
+                document.getElementById('err').style.display='block';
+            }
+        }
+
+        function togglePass() {
+            const p = document.getElementById('pass');
+            p.type = p.type === 'password' ? 'text' : 'password';
+        }
+
+        function cycleTheme() {
+            document.body.classList.remove(themes[currentThemeIndex]);
+            currentThemeIndex = (currentThemeIndex + 1) % themes.length;
+            document.body.classList.add(themes[currentThemeIndex]);
+            localStorage.setItem('preferred_theme', themes[currentThemeIndex]);
+        }
+        
+        const savedTheme = localStorage.getItem('preferred_theme');
+        if(savedTheme) {
+            document.body.classList.add(savedTheme);
+            currentThemeIndex = themes.indexOf(savedTheme);
+        }
+
+        const glow = document.getElementById('mouse-glow');
+        document.addEventListener('mousemove', (e) => {
+            glow.style.left = e.clientX + 'px';
+            glow.style.top = e.clientY + 'px';
+        });
+
+        document.addEventListener('click', function(e) {
+            if (e.target.classList.contains('btn')) {
+                initAudio(); 
+                const btn = e.target;
+                const rect = btn.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                const ripple = document.createElement('span');
+                ripple.className = 'ripple';
+                ripple.style.left = x + 'px'; ripple.style.top = y + 'px';
+                btn.appendChild(ripple);
+                setTimeout(() => ripple.remove(), 600);
+            }
+        });
+
+        const bgIcons = ['🛰️', '💎', '💠', '🛡️', '⚡', '🛸', '🕹️', '🧬', '⚙️', '🧿'];
+        const bg = document.getElementById('bg-icons');
+        for(let i=0; i<20; i++){
+            let d = document.createElement('div');
+            d.className = 'float-icon';
+            d.innerText = bgIcons[Math.floor(Math.random()*bgIcons.length)];
+            d.style.left = Math.random()*100+"vw";
+            d.style.animationDuration = (8 + Math.random()*8)+"s";
+            bg.appendChild(d);
+        }
+
+        function createBurst(x, y) {
+            const colors = [getComputedStyle(document.body).getPropertyValue('--accent'), '#ffffff'];
+            for (let i = 0; i < 12; i++) {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                const size = Math.random() * 6 + 4;
+                p.style.width = size + 'px'; p.style.height = size + 'px';
+                p.style.background = colors[Math.floor(Math.random() * colors.length)];
+                p.style.left = x + 'px'; p.style.top = y + 'px';
+                document.body.appendChild(p);
+                const angle = Math.random() * Math.PI * 2;
+                const velocity = Math.random() * 100 + 50;
+                const destinationX = Math.cos(angle) * velocity;
+                const destinationY = Math.sin(angle) * velocity;
+                p.animate([
+                    { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+                    { transform: `translate(${destinationX}px, ${destinationY}px) scale(0)`, opacity: 0 }
+                ], { duration: 800, easing: 'cubic-bezier(0, .9, .57, 1)', fill: 'forwards' }).onfinish = () => p.remove();
+            }
+        }
+
+        let defaultApps = [
+            { name: "Air Conditioner", icon: "❄️", amps: 8.5, active: false, cost: 0, sec: 0 },
+            { name: "Refrigerator", icon: "🍦", amps: 1.5, active: false, cost: 0, sec: 0 },
+            { name: "Smart TV", icon: "📺", amps: 0.8, active: false, cost: 0, sec: 0 },
+            { name: "Ceiling Fan", icon: "🌀", amps: 0.3, active: false, cost: 0, sec: 0 },
+            { name: "LED Light", icon: "💡", amps: 0.1, active: false, cost: 0, sec: 0 },
+            { name: "Microwave Oven", icon: "⏲️", amps: 5.5, active: false, cost: 0, sec: 0 },
+            { name: "Water Geyser", icon: "🚿", amps: 12.0, active: false, cost: 0, sec: 0 },
+            { name: "Washing Machine", icon: "🧺", amps: 4.5, active: false, cost: 0, sec: 0 },
+            { name: "Induction Cooktop", icon: "🍳", amps: 7.2, active: false, cost: 0, sec: 0 },
+            { name: "Water Pump", icon: "🚰", amps: 3.5, active: false, cost: 0, sec: 0 },
+            { name: "Gaming PC", icon: "🖥️", amps: 2.8, active: false, cost: 0, sec: 0 },
+            { name: "Dishwasher", icon: "🍽️", amps: 5.0, active: false, cost: 0, sec: 0 }
+        ];
+
+        let apps = JSON.parse(localStorage.getItem('hub_apps')) || defaultApps;
+        let upTime = parseInt(localStorage.getItem('hub_time')) || 0;
+        let tripped = false;
+
+        function saveData() {
+            localStorage.setItem('hub_apps', JSON.stringify(apps));
+            localStorage.setItem('hub_time', upTime.toString());
+        }
+
+        function init() {
+            render();
+            setInterval(() => {
+                if(tripped) return;
+                let active = false, bill = 0;
+                apps.forEach(a => {
+                    if(a.active) {
+                        active = true; a.sec++;
+                        a.cost += ((a.amps * 230) / 1000 / 3600) * 7.5;
+                    }
+                    bill += a.cost;
+                });
+                if(active) upTime++;
+                document.getElementById('total-t').innerText = new Date(upTime*1000).toISOString().substr(11, 8);
+                document.getElementById('total-p').innerText = "₹" + bill.toFixed(2);
+                document.querySelectorAll('.app-cost').forEach((tag, i) => { tag.innerText = `₹${apps[i].cost.toFixed(2)}`; });
+                saveData();
+            }, 1000);
+        }
+
+        function render() {
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+            let load = 0;
+            apps.forEach((a, i) => {
+                if(a.active) load += a.amps;
+                const card = document.createElement('div');
+                card.className = `app-card ${a.active ? 'active' : ''}`;
+                card.onclick = (e) => { 
+                    if(!tripped) { 
+                        a.active = !a.active; 
+                        if(a.active) createBurst(e.clientX, e.clientY);
+                        render(); saveData(); 
+                    } 
+                };
+                card.innerHTML = `
+                    <div style="font-size:3rem; margin-bottom:10px">${a.icon}</div>
+                    <div style="font-weight:bold; font-size:1.1rem">${a.name}</div>
+                    <div style="font-size:0.8rem; opacity:0.6; margin:8px 0">${a.amps}A</div>
+                    <div class="app-cost" style="color:var(--rupee); font-weight:bold">₹${a.cost.toFixed(2)}</div>
+                `;
+                grid.appendChild(card);
+            });
+            document.getElementById('total-a').innerText = load.toFixed(2) + " A";
+            const fill = document.getElementById('gauge-fill');
+            const p = (load/35)*100;
+            fill.style.width = Math.min(p, 100) + "%";
+            fill.style.background = p > 85 ? 'var(--danger)' : (p > 60 ? 'var(--warning)' : 'var(--rupee)');
+            
+            if(load > 35) { 
+                tripped = true; 
+                document.getElementById('trip-overlay').style.display='flex'; 
+                playAlarm(); 
+            }
+        }
+
+        function reset() { 
+            tripped = false; 
+            document.getElementById('trip-overlay').style.display='none'; 
+            apps.forEach(a=>a.active=false); 
+            stopAlarm(); 
+            render(); 
+            saveData(); 
+        }
+
+        function masterReset() {
+            if(confirm("Confirm Master Reset?")) {
+                localStorage.clear(); upTime = 0;
+                apps = JSON.parse(JSON.stringify(defaultApps));
+                render();
+                document.getElementById('total-t').innerText = "00:00:00";
+                document.getElementById('total-p').innerText = "₹0.00";
+            }
+        }
+
+        async function exportData(type) {
+            const totalBill = apps.reduce((sum, app) => sum + app.cost, 0).toFixed(2);
+            const now = new Date();
+            const dateTimeStr = now.toLocaleDateString() + ' ' + now.toLocaleTimeString();
+
+            const pdfContainer = document.createElement('div');
+            pdfContainer.style.cssText = `width: 700px; padding: 40px; background: #020617; color: white; font-family: sans-serif; position: absolute; left: -9999px;`;
+            pdfContainer.innerHTML = `
+                <div style="border: 2px solid #f59e0b; padding: 30px; border-radius: 20px;">
+                    <h1 style="color:#f59e0b; margin:0; text-align:center; text-transform:uppercase;">Energy Consumption Report</h1>
+                    <p style="text-align:center; opacity:0.7; margin-top:5px;">Generated on: ${dateTimeStr}</p>
+                    
+                    <table style="width:100%; border-collapse:collapse; margin-top:20px;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.1)">
+                                <th style="text-align:left; padding:10px">Appliance</th>
+                                <th style="text-align:right; padding:10px">Cost (INR)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${apps.map(app => `
+                                <tr style="border-bottom: 1px solid rgba(255,255,255,0.05)">
+                                    <td style="padding:10px">${app.icon} ${app.name}</td>
+                                    <td style="padding:10px; text-align:right;">₹${app.cost.toFixed(2)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+
+                    <div style="margin-top:20px; padding-top:20px; border-top: 2px solid #f59e0b; display:flex; justify-content:space-between; align-items:center;">
+                        <h2 style="margin:0; color:#f59e0b;">TOTAL AMOUNT:</h2>
+                        <h2 style="margin:0; color:#10b981;">₹${totalBill}</h2>
+                    </div>
+                    <p style="font-size:0.7rem; text-align:center; margin-top:30px; opacity:0.4;">ELITE HUB PRO - SMART MONITORING SYSTEM</p>
+                </div>
+            `;
+            document.body.appendChild(pdfContainer);
+
+            if(type === 'pdf') {
+                const options = { margin: 10, filename: `EliteHub_Report_${Date.now()}.pdf`, image: { type: 'jpeg', quality: 1 }, html2canvas: { scale: 3 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } };
+                await html2pdf().from(pdfContainer).set(options).save();
+            } else {
+                const canvas = await html2canvas(pdfContainer, { scale: 2 });
+                const link = document.createElement('a');
+                link.download = `EliteHub_Snapshot_${Date.now()}.png`; 
+                link.href = canvas.toDataURL(); 
+                link.click();
+            }
+            document.body.removeChild(pdfContainer);
+        }
+    </script>
+</body>
+</html>
