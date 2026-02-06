@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartHome | Universal Hub</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        /* [KEEP ALL YOUR PREVIOUS CSS STYLES HERE] */
+        :root { --bg: #0a0a0c; --accent: #f59e0b; --text: #ececed; --card: rgba(22, 22, 26, 0.85); }
+        body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; margin: 0; }
+        #auth-container { height: 100vh; display: flex; justify-content: center; align-items: center; background: radial-gradient(circle, #1e293b, #0a0a0c); }
+        .login-card { background: var(--card); padding: 40px; border-radius: 25px; width: 320px; text-align: center; border: 1px solid rgba(255,255,255,0.1); }
+        input { width: 100%; padding: 12px; margin: 10px 0; border-radius: 8px; border: 1px solid #334155; background: #000; color: #fff; box-sizing: border-box; }
+        .btn { width: 100%; padding: 12px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .btn-primary { background: var(--accent); color: #000; }
+        #hub-view { display: none; padding: 20px; }
+        /* ... (Include your previous grid and gauge styles) ... */
+    </style>
+</head>
+<body>
+
+    <div id="auth-container">
+        <div class="login-card">
+            <h2>ELITE<span>HUB</span></h2>
+            <input type="email" id="email" placeholder="Email Address">
+            <input type="password" id="password" placeholder="Password">
+            <button class="btn btn-primary" onclick="handleAuth('login')">LOGIN</button>
+            <button class="btn" style="background:transparent; color:gray; font-size:0.8rem" onclick="handleAuth('signup')">Create New Account</button>
+            <p id="msg" style="font-size: 0.8rem; margin-top: 10px;"></p>
+        </div>
+    </div>
+
+    <div id="hub-view">
+        <div class="dashboard">
+            <button class="btn" onclick="logout()" style="background:#f43f5e; color:white">LOGOUT</button>
+            </div>
+        <div id="grid" class="home-grid"></div>
+    </div>
+
+    <script>
+        // 1. YOUR CONNECTION KEYS
+        const SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co';
+        const SUPABASE_KEY = 'YOUR_ANON_KEY';
+        const supabase = lib.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let apps = []; // Will load from DB
+        let upTime = 0;
+
+        // 2. AUTHENTICATION LOGIC
+        async function handleAuth(type) {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const msg = document.getElementById('msg');
+
+            let result;
+            if (type === 'signup') {
+                result = await supabase.auth.signUp({ email, password });
+                msg.innerText = "Check your email for confirmation!";
+            } else {
+                result = await supabase.auth.signInWithPassword({ email, password });
+            }
+
+            if (result.error) {
+                msg.style.color = "red";
+                msg.innerText = result.error.message;
+            } else if (result.data.user) {
+                showHub();
+            }
+        }
+
+        async function logout() {
+            await supabase.auth.signOut();
+            location.reload();
+        }
+
+        // 3. CLOUD DATA SYNC
+        async function saveToCloud() {
+            await supabase.from('hub_state').update({ data: { apps, upTime } }).eq('id', 1);
+        }
+
+        async function loadFromCloud() {
+            const { data } = await supabase.from('hub_state').select('data').single();
+            if (data && data.data.apps) {
+                apps = data.data.apps;
+                upTime = data.data.upTime;
+                render(); // Your previous render function
+            }
+        }
+
+        function showHub() {
+            document.getElementById('auth-container').style.display = 'none';
+            document.getElementById('hub-view').style.display = 'block';
+            loadFromCloud();
+            // Auto-sync every 5 seconds so all computers stay updated
+            setInterval(loadFromCloud, 5000); 
+        }
+
+        // Check if user is already logged in
+        window.onload = async () => {
+            const { data } = await supabase.auth.getSession();
+            if (data.session) showHub();
+        };
+
+        /* [REST OF YOUR PREVIOUS RENDER AND APP LOGIC HERE] */
+    </script>
+</body>
+</html>
